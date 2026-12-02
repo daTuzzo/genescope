@@ -1,0 +1,101 @@
+name: Deps Gate
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: deps-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  gate:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      update-type: ${{ steps.metadata.outputs.update-type }}
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Checkout verified PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies (frozen, no scripts)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Audit production dependencies (high/critical)
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
+  automerge:
+    needs: gate
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      (needs.gate.outputs.update-type == 'version-update:semver-patch' ||
+       needs.gate.outputs.update-type == 'version-update:semver-minor')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Verify Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Merge verified patch/minor Dependabot PR
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          STATE="UNKNOWN"
+          for _ in 1 2 3 4 5; do
+            STATE="$(gh pr view "$PR_URL" --json mergeStateStatus --jq .mergeStateStatus)"
+            if [ "$STATE" != "UNKNOWN" ]; then
+              break
+            fi
+            sleep 3
+          done
+          echo "PR mergeStateStatus=$STATE"
+          if [ "$STATE" = "CLEAN" ]; then
+            gh pr merge --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          elif [ "$STATE" = "BLOCKED" ] || [ "$STATE" = "BEHIND" ] || [ "$STATE" = "HAS_HOOKS" ]; then
+            gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          else
+            echo "Refusing to auto-merge PR in state: $STATE" >&2
+            exit 1
+          fi
