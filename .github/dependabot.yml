@@ -1,29 +1,23 @@
+# Security-updates-only Dependabot config (open-pull-requests-limit: 0 disables noisy weekly version-update PRs).
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "06:00"
-      timezone: "Europe/Sofia"
-    open-pull-requests-limit: 3
-    cooldown:
-      default-days: 7
-      semver-patch-days: 3
-    groups:
-      npm-security:
-        applies-to: security-updates
-        patterns:
-          - "*"
-      npm-minor-and-patch:
-        applies-to: version-updates
-        update-types:
-          - "minor"
-          - "patch"
-        patterns:
-          - "*"
-    ignore:
-      - dependency-name: "*"
-        update-types:
-          - "version-update:semver-major"
+- package-ecosystem: npm
+  directory: /
+  schedule:
+    interval: weekly
+    day: monday
+    time: 06:00
+    timezone: Europe/Sofia
+  open-pull-requests-limit: 0
+  cooldown:
+    default-days: 7
+    semver-patch-days: 3
+  groups:
+    npm-security:
+      applies-to: security-updates
+      patterns:
+      - '*'
+  ignore:
+  - dependency-name: '*'
+    update-types:
+    - version-update:semver-major
