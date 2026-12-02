@@ -1,6 +1,8 @@
 overrides:
   'next>postcss': 8.5.28
   postcss-selector-parser: 7.1.6
+  'cross-spawn@>=7.0.0 <7.1.0': '^7.1.2'
+  'minimatch@>=7.0.0 <11.0.8': '^11.0.10'
 
 allowBuilds:
   # unrs-resolver ships prebuilt binaries per platform; its script is a fallback.
