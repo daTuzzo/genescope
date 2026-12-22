@@ -7,9 +7,9 @@ Personal genome analysis tool. Upload DNA files (MyHeritage, 23andMe, AncestryDN
 | | V1 (nicksaraev) | V2 (Georgi) |
 |---|---|---|
 | **Command** | `/analyze-genome` | `/analyze-genome-v2` |
-| **Interpretation** | Static curated database (79 SNPs with hardcoded descriptions) | Claude agent team reads raw genome, researches each finding |
+| **Interpretation** | Static curated database (79 SNPs with hardcoded descriptions) | Research agents read the raw genome and research each finding |
 | **Intake** | None | Doctor-like questionnaire with iterative follow-up |
-| **Analysis** | Template-filled reports | Agent teams research in parallel, verify on SNPedia/dbSNP |
+| **Analysis** | Template-filled reports | Four agents research in parallel, verify on SNPedia/dbSNP |
 | **Output** | `profiles/<name>/v1/` | `profiles/<name>/v2/` (5 separate report files) |
 | **Follow-up** | None | Iterative question loop — compounds on findings |
 | **Best for** | Quick automated baseline | Thorough, personalized, intelligent analysis |
@@ -82,15 +82,15 @@ genescope/
 
 1. **Intake** — questionnaire (age, sex, ancestry, meds, family history, lifestyle, concerns)
 2. **Extract** — convert genome to JSON, run ClinVar + PharmGKB matching
-3. **Agent team** — 4 members research and write domain reports:
+3. **Research agents** — four agents research and write domain reports:
    - `pharmacogenomics` — drug metabolism, safety alerts
    - `methylation` — methylation pathways, detox, neurotransmitters
    - `disease-risk` — ClinVar findings, cardiovascular, autoimmune
    - `lifestyle` — nutrition, fitness, sleep, caffeine, alcohol
-4. **Synthesize** — orchestrator writes final report with cross-domain interactions
+4. **Synthesize** — the lead writes the final report with cross-domain interactions
 5. **Follow-up loop** — ask targeted questions based on findings, update reports, repeat until exhausted
 
-Agents query genome.json with `lookup-snps.mjs`, research on SNPedia/dbSNP, and verify strand orientation. They are NOT limited to any pre-curated list.
+Agents query genome.json with `lookup-snps.mjs`, research on SNPedia/dbSNP, and verify strand orientation. They are not limited to any pre-curated list.
 
 ## Genome Formats
 

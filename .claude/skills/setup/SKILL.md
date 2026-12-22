@@ -63,4 +63,4 @@ Report to user:
 - ClinVar: how many variants in the processed file
 - PharmGKB: present/missing
 - Build: passing/failing
-- Next step: `/analyze-genome <name> <genome-file>`
+- Next step: put the genome file in `profiles/<name>/`, then run `/analyze-genome-v2 <name>` (or `/analyze-genome <name>` for V1)
