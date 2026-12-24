@@ -9,7 +9,7 @@ argument-hint: "name"
 
 Read `profiles/<name>/v1/findings.json` and write Claude-interpreted reports to `profiles/<name>/v1/`.
 
-For full V2 analysis with agent teams and research, use `/analyze-genome-v2` instead.
+For full V2 analysis with research agents, use `/analyze-genome-v2` instead.
 
 **Arguments:**
 - `$ARGUMENTS[0]` — Profile name
