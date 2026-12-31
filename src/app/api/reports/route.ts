@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'fs'
 import { readdir, stat } from 'fs/promises'
 import path from 'path'
+import { reportFolder } from '../../../lib/safe-names.ts'
 
 export async function GET() {
   try {
@@ -15,7 +16,9 @@ export async function GET() {
     const reports = []
 
     for (const profile of registry.profiles) {
-      const reportsDir = path.join(baseDir, profile.reportsDir)
+      const folder = reportFolder(profile.name, profile.reportsDir)
+      if (!folder) continue
+      const reportsDir = path.join(baseDir, 'profiles', profile.name, folder)
 
       try {
         const files = await readdir(reportsDir)

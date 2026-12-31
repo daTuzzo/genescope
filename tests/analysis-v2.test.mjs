@@ -150,6 +150,44 @@ test('the V1 command prints the paths it wrote', t => {
   }
 })
 
+for (const reportsDir of ['profiles/sample/v1', 'profiles\\sample\\v2\\', 'profiles\\sample\\v1']) {
+  test('lists and opens the registered report for ' + reportsDir, async t => {
+    fixture(t)
+    for (const folder of ['reports', 'v1', 'v2']) {
+      mkdirSync('profiles/sample/' + folder)
+      writeFileSync('profiles/sample/' + folder + '/summary.md', folder)
+    }
+    writeFileSync('profiles/registry.json', JSON.stringify({ profiles: [{ name: 'sample', reportsDir }] }))
+    const { reports } = await (await list()).json()
+    assert.deepEqual(reports.map(r => r.filename), ['sample/summary.md'])
+    assert.equal(await openReport(reports[0].filename), reportsDir.includes('v1') ? 'v1' : 'v2')
+  })
+}
+
+test('a directory outside the selected profile cannot list or open reports, including stale copies', async t => {
+  fixture(t)
+  for (const dir of ['profiles/other/v2', 'profiles/sample/reports']) {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(dir + '/summary.md', 'unrelated')
+  }
+  for (const reportsDir of ['profiles/other/v2', 'profiles/sample/../other/v2', 'profiles\\sample\\..\\other\\v2\\']) {
+    writeFileSync('profiles/registry.json', JSON.stringify({ profiles: [{ name: 'sample', reportsDir }] }))
+    const params = Promise.resolve({ filename: encodeURIComponent('sample/summary.md') })
+    assert.equal((await open(null, { params })).status, 404)
+    assert.deepEqual((await (await list()).json()).reports, [])
+  }
+})
+
+test('the reader refuses a parent path even when a local report shares its filename', async t => {
+  fixture(t)
+  mkdirSync('profiles/sample/reports')
+  writeFileSync('profiles/sample/reports/summary.md', 'local')
+  for (const filename of ['sample/../summary.md', 'sample/..\\summary.md']) {
+    const params = Promise.resolve({ filename: encodeURIComponent(filename) })
+    assert.equal((await open(null, { params })).status, 400)
+  }
+})
+
 test('the report reader opens exactly the file the registry lists for each version', async t => {
   fixture(t)
   for (const version of ['reports', 'v1', 'v2']) {

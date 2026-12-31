@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server'
 import { existsSync } from 'fs'
 import { readFile } from 'fs/promises'
 import path from 'path'
-import { isValidProfileName } from '../../../../lib/safe-names.ts'
+import { isValidProfileName, reportFolder } from '../../../../lib/safe-names.ts'
 
 export async function GET(
   request: NextRequest,
@@ -19,8 +19,10 @@ export async function GET(
       return Response.json({ error: 'Invalid report path' }, { status: 400 })
     }
 
-    const [profileName, reportFile] = parts
-    const safeFile = path.basename(reportFile)
+    const [profileName, safeFile] = parts
+    if (path.win32.basename(safeFile) !== safeFile) {
+      return Response.json({ error: 'Invalid report path' }, { status: 400 })
+    }
 
     // The list uses the registered version. Different versions can share a filename.
     const registryPath = path.join(process.cwd(), 'profiles', 'registry.json')
@@ -28,7 +30,11 @@ export async function GET(
     if (existsSync(registryPath)) {
       const { profiles } = JSON.parse(await readFile(registryPath, 'utf8'))
       const profile = profiles.find((entry: { name: string }) => entry.name === profileName)
-      folder = ['v1', 'v2'].find(v => profile?.reportsDir === `profiles/${profileName}/${v}/`) ?? folder
+      if (profile) {
+        const registered = reportFolder(profileName, profile.reportsDir)
+        if (!registered) return Response.json({ error: 'Report not found' }, { status: 404 })
+        folder = registered
+      }
     }
     const filePath = path.join(process.cwd(), 'profiles', profileName, folder, safeFile)
     const content = await readFile(filePath, 'utf-8')
