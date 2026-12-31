@@ -1,6 +1,6 @@
 # GeneScope
 
-Personal genome analysis powered by Claude. Upload your DNA file from MyHeritage, 23andMe, or AncestryDNA and get detailed, personalized health reports — drug metabolism, disease risk, methylation pathways, nutrition, fitness, and more.
+GeneScope reads MyHeritage, 23andMe and AncestryDNA files and produces reports on drug metabolism, disease risk, methylation, nutrition and fitness.
 
 ## What You Get
 
@@ -8,12 +8,12 @@ Personal genome analysis powered by Claude. Upload your DNA file from MyHeritage
 - **Disease risk assessment** — ClinVar pathogenic variants, carrier status, cardiovascular risk (APOE, Factor V Leiden), autoimmune markers
 - **Methylation & neurotransmitter analysis** — MTHFR, COMT, BDNF, serotonin transporter, dopamine receptors — how they interact as pathways, not just individual SNPs
 - **Personalized lifestyle recommendations** — diet (lactose, omega-3 conversion, vitamin D), fitness (muscle fiber type, injury risk), sleep chronotype, caffeine sensitivity
-- **Iterative follow-up** — Claude asks targeted questions based on YOUR findings to refine the analysis
+- **Follow-up questions** help refine the analysis based on the findings.
 
 ## Requirements
 
-- [Claude Code](https://claude.ai/code) (CLI)
-- Node.js 18+
+- A CLI that supports the project skills and the `Agent` tool
+- Node.js 22.18 or later for native TypeScript support
 - A raw DNA file from MyHeritage, 23andMe, or AncestryDNA
 
 ## Quick Start
@@ -43,12 +43,12 @@ Place your DNA file in `profiles/yourname/`, then:
 This will:
 1. **Ask intake questions** — like a doctor: age, sex, ancestry, medications, family history, lifestyle, specific concerns
 2. **Extract data** — parse your ~600K+ SNPs, match against ClinVar (308K disease variants) and PharmGKB (drug interactions), convert to queryable JSON
-3. **Research & interpret** — a team of 4 Claude agents analyze your genome in parallel:
+3. **Research and interpretation** covers four domains in parallel.
    - **Pharmacogenomics** — drug metabolism and safety alerts
    - **Methylation & Neurotransmitters** — MTHFR, COMT, detox pathways
    - **Disease Risk** — ClinVar findings, cardiovascular, autoimmune, carrier status
    - **Lifestyle & Nutrition** — diet, fitness, sleep, caffeine, alcohol
-4. **Write reports** — 5 detailed markdown files + a synthesized full report with cross-domain gene interactions
+4. **Reports** include four domain files and a synthesis of interactions across domains.
 5. **Follow-up loop** — ask targeted questions based on YOUR results to compound the analysis. Keeps going until you're satisfied.
 
 ### Multiple people
@@ -77,13 +77,13 @@ Your DNA File (MyHeritage / 23andMe / AncestryDNA)
     ├── PharmGKB — drug-gene interactions (evidence level 1A-2B)
     └── Genome → JSON (608K+ SNPs, queryable by rsID)
          ↓
-  Claude Agent Team (4 specialists, researching in parallel)
+  Four parallel research tasks
     ├── pharmacogenomics — verifies on CPIC/dbSNP, checks your medications
     ├── methylation — maps pathway bottlenecks, not just individual SNPs
     ├── disease-risk — validates ClinVar findings on SNPedia, checks family history
     └── lifestyle — cross-references genotype with your actual diet/exercise/sleep
          ↓
-  Orchestrator (Claude) synthesizes cross-domain interactions
+  Synthesis of interactions across domains
          ↓
   5 Report Files + Follow-Up Question Loop
 ```
@@ -94,7 +94,7 @@ Your DNA File (MyHeritage / 23andMe / AncestryDNA)
 profiles/yourname/
 ├── genome_raw_data.csv           # Your original file (untouched)
 ├── intake.json                    # Questionnaire answers + follow-ups
-├── v2/                            # Claude-interpreted reports
+├── v2/                            # Research reports
 │   ├── genome.json                # Your 600K+ SNPs as queryable JSON
 │   ├── findings.json              # ClinVar + PharmGKB matches
 │   ├── pharmacogenomics.md        # Drug metabolism & safety
@@ -103,9 +103,9 @@ profiles/yourname/
 │   ├── lifestyle-nutrition.md     # Diet, fitness, sleep, caffeine
 │   └── full-report.md             # Synthesized report with gene interactions
 └── v1/                            # Automated baseline (optional)
-    ├── genetic-report.md
-    ├── disease-risk.md
-    └── health-protocol.md
+    ├── EXHAUSTIVE_GENETIC_REPORT.md
+    ├── EXHAUSTIVE_DISEASE_RISK_REPORT.md
+    └── ACTIONABLE_HEALTH_PROTOCOL.md
 ```
 
 ## Two Versions
@@ -113,9 +113,9 @@ profiles/yourname/
 | | V1 | V2 (Recommended) |
 |---|---|---|
 | **Command** | `/analyze-genome` | `/analyze-genome-v2` |
-| **How it interprets** | Static database with hardcoded descriptions | Claude reads raw genome, researches on SNPedia/dbSNP |
+| **How it interprets** | Static database with hardcoded descriptions | Research on SNPedia and dbSNP for variants in the file |
 | **Intake** | None | Doctor-like questionnaire |
-| **Analysis** | Template-filled | Agent team researches in parallel |
+| **Analysis** | Template-filled | Four parallel research tasks |
 | **Follow-up** | None | Iterative question loop |
 | **Output** | `v1/` folder | `v2/` folder (5 report files) |
 
@@ -137,12 +137,16 @@ All formats use GRCh37/hg19 coordinates. The loader handles each natively — no
 pnpm dev                   # http://localhost:3000
 ```
 
-The Next.js web viewer exists but is **not fully tested yet**. It was built for V1's report structure and hasn't been updated for V2's multi-file output. Don't expect a polished experience — the CLI with Claude Code is the primary interface for now.
+The viewer lists and opens the report version registered for each profile. Run the V2 workflow from the CLI.
 
 ## Privacy
 
-All data stays on your machine. Nothing is uploaded anywhere. The genome file, findings, and reports live in your local `profiles/` directory.
+The extraction scripts read local files. The genome, findings and reports stay in `profiles/`. Check your CLI's data settings before granting access to a profile. Limit web searches to public variant references.
 
 ## Disclaimer
 
 For informational and educational purposes only. This is NOT a clinical diagnosis. Always consult a genetic counselor or healthcare provider for medical decisions. Variant classifications change over time as research progresses.
+
+## Offline check
+
+Run `node --test --test-concurrency=1 tests/*.test.mjs` to test extraction, local research replies and report access with synthetic inputs.

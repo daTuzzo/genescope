@@ -1,16 +1,15 @@
-#!/usr/bin/env npx tsx
+#!/usr/bin/env node
 /**
  * CLI runner for GeneScope analysis pipeline.
  *
  * Usage:
- *   npx tsx scripts/run-analysis.mts <name> <genome-file> [--force]
+ *   node scripts/run-analysis.mts <name> <genome-file> [--force]
  *
  * Examples:
- *   npx tsx scripts/run-analysis.mts john ~/Downloads/MyHeritage_raw.csv
- *   npx tsx scripts/run-analysis.mts mom data/genome_mom.txt --force
+ *   node scripts/run-analysis.mts sample profiles/sample/raw.txt
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs'
 import { join, resolve } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -38,7 +37,7 @@ async function main() {
   const positionalArgs = args.filter(a => !a.startsWith('--'))
 
   if (positionalArgs.length < 2) {
-    console.error('Usage: npx tsx scripts/run-analysis.mts <name> <genome-file> [--force]')
+    console.error('Usage: node scripts/run-analysis.mts <name> <genome-file> [--force]')
     process.exit(1)
   }
 
@@ -74,7 +73,7 @@ async function main() {
   console.log(`Reading genome from ${resolvedGenomePath}`)
 
   // Dynamic import of the analysis module
-  const { runAnalysis } = await import('../src/lib/analysis/index.js')
+  const { runAnalysis } = await import('../src/lib/analysis/index.ts')
 
   console.log(`\nRunning analysis for "${name}" (v1 output to profiles/${name}/v1/)...`)
   const result = await runAnalysis({
@@ -114,12 +113,8 @@ async function main() {
     console.log(`Likely pathogenic: ${result.results.diseaseStats.likelyPathogenicMatched}`)
     console.log(`Risk factors: ${result.results.diseaseFindings?.riskFactor.length ?? 0}`)
   }
-  console.log(`\nFiles saved to: profiles/${name}/`)
-  console.log(`  - findings.json (structured data for Claude)`)
-  console.log(`  - reports/genetic-report.md`)
-  console.log(`  - reports/disease-risk.md`)
-  console.log(`  - reports/health-protocol.md`)
-  console.log(`\nRun /interpret-results ${name} for Claude's intelligent analysis.`)
+  for (const file of result.reportFiles) console.log(`  - ${file}`)
+  console.log(`\nRun /interpret-results ${name} to review the findings.`)
 }
 
 main().catch(err => {

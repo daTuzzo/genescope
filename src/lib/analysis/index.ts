@@ -12,13 +12,13 @@
 import { existsSync } from 'fs'
 import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
-import { loadGenome } from './genome-loader'
-import { analyzeHealthSNPs, analyzePharmGKB } from './health-analyzer'
-import { analyzeClinVar } from './disease-analyzer'
-import { generateGeneticReport, generateDiseaseReport, generateProtocol } from './report-generator'
+import { loadGenome } from './genome-loader.ts'
+import { analyzeHealthSNPs, analyzePharmGKB } from './health-analyzer.ts'
+import { analyzeClinVar } from './disease-analyzer.ts'
+import { generateGeneticReport, generateDiseaseReport, generateProtocol } from './report-generator.ts'
 import type { AnalysisResults } from './types'
 
-export { loadGenome, detectFormat } from './genome-loader'
+export { loadGenome, detectFormat } from './genome-loader.ts'
 export type { AnalysisResults, GenomeFormat } from './types'
 
 export interface RunAnalysisOptions {
@@ -107,7 +107,7 @@ export async function runAnalysis(opts: RunAnalysisOptions): Promise<RunAnalysis
     },
   }
 
-  // Step 5: Save structured findings as JSON (for Claude to read and reason over)
+  // Step 5: Save structured findings as JSON.
   console.log('[Analysis] Saving structured findings...')
   const reportFiles: string[] = []
 
@@ -115,7 +115,7 @@ export async function runAnalysis(opts: RunAnalysisOptions): Promise<RunAnalysis
   await writeFile(findingsPath, JSON.stringify(results, null, 2), 'utf-8')
   reportFiles.push(findingsPath)
 
-  // Step 6: Generate automated reports (baseline — Claude can write better ones on top)
+  // Step 6: Generate baseline reports.
   const geneticReport = generateGeneticReport(results)
   const geneticPath = join(reportsDir, 'EXHAUSTIVE_GENETIC_REPORT.md')
   await writeFile(geneticPath, geneticReport, 'utf-8')
@@ -134,7 +134,7 @@ export async function runAnalysis(opts: RunAnalysisOptions): Promise<RunAnalysis
   await writeFile(protocolPath, protocolReport, 'utf-8')
   reportFiles.push(protocolPath)
 
-  console.log(`[Analysis] Complete — ${reportFiles.length} files generated (including findings.json for AI analysis)`)
+  console.log(`[Analysis] Wrote ${reportFiles.length} files`)
 
   return {
     success: true,

@@ -1,4 +1,3 @@
-import { NextResponse } from 'next/server'
 import { readFileSync, existsSync } from 'fs'
 import { readdir, stat } from 'fs/promises'
 import path from 'path'
@@ -9,7 +8,7 @@ export async function GET() {
     const registryPath = path.join(baseDir, 'profiles', 'registry.json')
 
     if (!existsSync(registryPath)) {
-      return NextResponse.json({ reports: [] })
+      return Response.json({ reports: [] })
     }
 
     const registry = JSON.parse(readFileSync(registryPath, 'utf-8'))
@@ -52,9 +51,9 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({ reports })
+    return Response.json({ reports })
   } catch (error) {
     console.error('Error listing reports:', error)
-    return NextResponse.json({ reports: [] })
+    return Response.json({ reports: [] })
   }
 }
