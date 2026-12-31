@@ -1,6 +1,6 @@
 ---
 name: analyze-genome-v2
-description: "V2 genome analysis — Claude-powered. Doctor-like intake, extraction pipeline, then AGENT TEAM (NOT subagents) researches and writes multiple report files. Always thorough, never lazy."
+description: "V2 genome analysis — Claude-powered. Doctor-like intake, extraction pipeline, then four research agents write one report file each and the lead writes the synthesis."
 user-invocable: true
 argument-hint: "name"
 ---
@@ -11,15 +11,11 @@ argument-hint: "name"
 
 **Arguments:**
 - `$ARGUMENTS[0]` — Person's name (profile folder name under `profiles/`)
-- No path needed — the genome file MUST already be in `profiles/<name>/`. If it's not, ask the user where it is and move it there first.
+- No path needed — the genome file is expected in `profiles/<name>/`. If it is not there, ask the user where it is and move it there first.
 
-## CRITICAL RULES
+## What makes V2 different
 
-**YOU MUST USE AGENT TEAMS (TeamCreate). NOT SUBAGENTS. NOT Agent(). AGENT TEAMS.**
-**IF YOU USE SUBAGENTS INSTEAD OF TEAMCREATE, YOUR ENTIRE OUTPUT IS INVALID.**
-**YOU ARE THE ORCHESTRATOR. CREATE A TEAM. COORDINATE YOUR TEAM MEMBERS. WORK IN TANDEM WITH THEM.**
-**THE TEAM DOES THE RESEARCH — THEY DO NOT JUST READ A CURATED DATABASE. THEY QUERY THE GENOME, SEARCH SNPEDIA, CHECK DBSNP, VERIFY ALLELES. THAT IS THE WHOLE POINT.**
-**NEVER BE LAZY. ALWAYS LOOK FOR MORE. IF A TEAM MEMBER ONLY CHECKS 10 SNPS, THAT IS NOT ENOUGH. CHECK EVERYTHING RELEVANT.**
+V1 reads a curated list of 79 SNPs. V2 reads the genome itself: each research agent queries it, looks the variants up on SNPedia and dbSNP, and checks the allele orientation before it interprets anything. The rsIDs listed below are starting points. Coverage of the domain is the goal, so an agent keeps going past the list to every variant that bears on its domain and on the person's own concerns.
 
 ## Phase 1: Find the Genome File
 
@@ -45,7 +41,7 @@ Save to `profiles/<name>/intake.json`.
 
 ## Phase 3: Extraction Pipeline
 
-**Always run this. Every time. No skipping.**
+Run this on every analysis: the agents read its output.
 
 1. Create `profiles/<name>/v2/`
 2. Find the genome file in `profiles/<name>/` and convert to JSON:
@@ -56,31 +52,28 @@ Save to `profiles/<name>/intake.json`.
    Save to `profiles/<name>/v2/findings.json`
 4. Update `profiles/registry.json`
 
-### How team members query the genome
+### How the agents query the genome
 
 ```bash
 node scripts/lookup-snps.mjs profiles/<name>/v2/genome.json rs762551 rs4680 rs1801133
 ```
 Returns clean JSON. Can request as many rsIDs as needed in one call.
 
-## Phase 4: AGENT TEAM Interpretation
+## Phase 4: Research agents
 
-**USE TeamCreate. NOT Agent(). NOT subagents. AGENT TEAMS.**
+Start four agents with the `Agent` tool in one message, one per domain below, each with a `name` so you can reach it with `SendMessage`. The four domains are independent, which is why they run in parallel. You coordinate: pass on a finding from one domain that matters to another, and answer their questions.
 
-You are the orchestrator. Create a team of 4 members. You coordinate them, they research and write. You work IN TANDEM — communicate, share findings, catch what they miss.
+Each agent:
+- Queries the genome using `lookup-snps.mjs` for every rsID relevant to its domain
+- Reads `profiles/<name>/v2/findings.json` for ClinVar + PharmGKB data
+- Reads `profiles/<name>/intake.json` for user context
+- Verifies its interpretations with WebSearch and WebFetch against SNPedia, dbSNP and CPIC guidelines
+- Interprets from research, not from V1's curated list (`snp-database.ts`), which has had allele errors
+- Verifies plus-strand allele orientation on dbSNP before interpreting any genotype, and states the uncertainty when it cannot
+- Searches for rsIDs that bear on each concern the user named in the intake
+- Writes its report file directly to `profiles/<name>/v2/`
 
-Each team member MUST:
-- Query the genome using `lookup-snps.mjs` for ALL rsIDs relevant to their domain — BE EXHAUSTIVE
-- Read `profiles/<name>/v2/findings.json` for ClinVar + PharmGKB data
-- Read `profiles/<name>/intake.json` for user context
-- **RESEARCH** — WebSearch and WebFetch to verify interpretations against SNPedia, dbSNP, CPIC guidelines
-- **NEVER RELY ONLY ON THE CURATED DATABASE** — the curated SNP database (snp-database.ts) is V1 garbage. Team members use their own knowledge + research to interpret genotypes
-- Verify plus-strand allele orientation on dbSNP BEFORE interpreting any genotype. If unsure, state uncertainty.
-- Look for more SNPs beyond the obvious ones. If the user mentioned a concern in intake, search for relevant rsIDs for it.
-- **NEVER BE LAZY. ALWAYS LOOK FOR MORE. ALWAYS CROSS-REFERENCE. ALWAYS VERIFY.**
-- Write their report file directly to `profiles/<name>/v2/`
-
-### Team Members
+### The four domains
 
 **pharmacogenomics** → writes `profiles/<name>/v2/pharmacogenomics.md`
 
@@ -88,10 +81,10 @@ Research and look up from genome:
 - CYP enzymes: CYP1A2 (rs762551), CYP2C19 (rs4244285, rs12248560), CYP2C9 (rs1799853, rs1057910), CYP2D6 (rs3892097 + others), CYP3A5 (rs776746)
 - Critical safety: DPYD (rs3918290), TPMT (rs1800460), SLCO1B1 (rs4149056), VKORC1 (rs9923231), HLA-B (rs2395029), UGT1A1, NAT2 (rs1801280, rs1799930)
 - PharmGKB findings from findings.json
-- Cross-reference with user's current medications from intake — flag safety concerns PROMINENTLY
+- Cross-reference with user's current medications from intake, and put safety concerns at the top of the report
 - Research CPIC guidelines for any flagged gene-drug pairs
 - Verify plus-strand allele orientation on dbSNP for every interpretation
-- Look for additional pharmacogenes beyond this list — DO NOT STOP AT THE OBVIOUS ONES
+- Look for additional pharmacogenes beyond this list
 
 **methylation** → writes `profiles/<name>/v2/methylation-neuro.md`
 
@@ -99,14 +92,14 @@ Research and look up from genome:
 - Methylation pathway: MTHFR (rs1801133, rs1801131), MTRR (rs1801394), MTR (rs1805087), CBS (rs234706), PEMT (rs7946), BHMT, AHCY, MAT1A, MTHFD1, SHMT1, TCN2
 - Detox: SOD2 (rs4880), GSTP1 (rs1695, rs1138272), GPX1, NQO1
 - Neurotransmitters: COMT (rs4680, rs4633), BDNF (rs6265), DRD2/ANKK1 (rs1800497), OPRM1 (rs1799971), SLC6A4 (rs25531), MAO-A, GAD1, DBH, TPH2, HTR2A
-- Explain PATHWAY interactions — how do these combine? What are the bottlenecks?
+- Explain pathway interactions — how do these combine? What are the bottlenecks?
 - Research on SNPedia/PubMed — don't just rely on what you know
-- Look for additional one-carbon metabolism SNPs — DO NOT STOP AT THE OBVIOUS ONES
+- Look for additional one-carbon metabolism SNPs
 
 **disease-risk** → writes `profiles/<name>/v2/disease-risk.md`
 
 Research and look up from genome:
-- All ClinVar pathogenic/likely pathogenic from findings.json — VERIFY EACH on SNPedia/dbSNP
+- All ClinVar pathogenic/likely pathogenic from findings.json, each one verified on SNPedia/dbSNP
 - Cardiovascular: APOE (rs429358 + rs7412 → determine e2/e3/e4), F5 Leiden (rs6025), F2 (rs1799963), AGTR1 (rs5186), AGT (rs699), ACE (rs4343), GNB3 (rs5443), ADRB1 (rs1801253)
 - Iron: HFE C282Y (rs1800562) + H63D (rs1799945) — compound heterozygosity matters
 - Autoimmune: HLA-DQA1 (rs2187668), PTPN22 (rs2476601), STAT4 (rs7574865)
@@ -114,7 +107,7 @@ Research and look up from genome:
 - Longevity: FOXO3 (rs2802292), TP53 (rs1042522), CETP (rs2542052)
 - Cross-reference with family history from intake
 - For every ClinVar pathogenic finding: check allele frequency, verify not false positive, check population context
-- Look for additional disease SNPs based on user's ethnicity and family history — DO NOT STOP AT THE OBVIOUS ONES
+- Look for additional disease SNPs based on user's ethnicity and family history
 
 **lifestyle** → writes `profiles/<name>/v2/lifestyle-nutrition.md`
 
@@ -129,16 +122,15 @@ Research and look up from genome:
 - Inflammation: TNF (rs1800629), IL6 (rs1800795)
 - Cross-reference with diet, exercise, sleep, caffeine from intake
 - If user asked about something specific, research relevant SNPs for it
-- DO NOT STOP AT THE OBVIOUS ONES — look for everything relevant
 
-### Orchestrator responsibilities (you)
+### Your part
 
-While the team works, prepare cross-domain analysis. When all 4 report back:
-- Review ALL outputs thoroughly
+While the agents work, prepare the cross-domain analysis. When all four report back:
+- Read all four reports
 - Identify cross-domain interactions they missed (slow COMT + CYP1A2 caffeine, MTHFR + folate-depleting meds, HFE + iron supplements, etc.)
-- Resolve contradictions between team members
+- Resolve contradictions between the reports
 - Contextualize everything with intake answers
-- Challenge your team if their output seems thin — send them back to look for more
+- Send an agent back when its report leaves a gene from its domain or a concern from the intake uncovered, and name the gap
 
 ## Phase 5: Write Final Synthesis Report
 
@@ -184,7 +176,7 @@ Write `profiles/<name>/v2/full-report.md`:
 
 ## Phase 6: Iterative Refinement Loop
 
-**This is NOT optional. After the report, ALWAYS enter this loop.**
+The report is a first pass. The person's answers change what the findings mean, so enter this loop after every report.
 
 ### Step 1: Ask findings-based questions
 
@@ -200,7 +192,7 @@ Based on your results, I'd like to ask a few more questions:
 ```
 
 Questions must be:
-- Based on a SPECIFIC finding
+- Based on a specific finding
 - Answerable by a normal person (no jargon)
 - Connecting genetics to lived experience
 
