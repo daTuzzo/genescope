@@ -13,7 +13,7 @@ import type {
   PharmGKBFinding,
   PharmGKBEntry,
 } from './types'
-import { CURATED_SNPS } from './snp-database'
+import { CURATED_SNPS } from './snp-database.ts'
 
 /**
  * Analyze genome against the curated SNP database.

@@ -1,6 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { existsSync } from 'fs'
 import { readFile } from 'fs/promises'
 import path from 'path'
+import { isValidProfileName, reportFolder } from '../../../../lib/safe-names.ts'
 
 export async function GET(
   request: NextRequest,
@@ -13,24 +15,37 @@ export async function GET(
     // filename format: "profileName/report-file.md"
     // Sanitize to prevent directory traversal
     const parts = decoded.split('/')
-    if (parts.length !== 2 || !parts[1].endsWith('.md')) {
-      return NextResponse.json({ error: 'Invalid report path' }, { status: 400 })
+    if (parts.length !== 2 || !isValidProfileName(parts[0]) || !parts[1].endsWith('.md')) {
+      return Response.json({ error: 'Invalid report path' }, { status: 400 })
     }
 
-    const [profileName, reportFile] = parts
-    const safeName = path.basename(profileName)
-    const safeFile = path.basename(reportFile)
+    const [profileName, safeFile] = parts
+    if (path.win32.basename(safeFile) !== safeFile) {
+      return Response.json({ error: 'Invalid report path' }, { status: 400 })
+    }
 
-    const filePath = path.join(process.cwd(), 'profiles', safeName, 'reports', safeFile)
+    // The list uses the registered version. Different versions can share a filename.
+    const registryPath = path.join(process.cwd(), 'profiles', 'registry.json')
+    let folder = 'reports'
+    if (existsSync(registryPath)) {
+      const { profiles } = JSON.parse(await readFile(registryPath, 'utf8'))
+      const profile = profiles.find((entry: { name: string }) => entry.name === profileName)
+      if (profile) {
+        const registered = reportFolder(profileName, profile.reportsDir)
+        if (!registered) return Response.json({ error: 'Report not found' }, { status: 404 })
+        folder = registered
+      }
+    }
+    const filePath = path.join(process.cwd(), 'profiles', profileName, folder, safeFile)
     const content = await readFile(filePath, 'utf-8')
 
-    return NextResponse.json({
-      filename: `${safeName}/${safeFile}`,
-      profileName: safeName,
+    return Response.json({
+      filename: `${profileName}/${safeFile}`,
+      profileName,
       content,
     })
   } catch (error) {
     console.error('Error reading report:', error)
-    return NextResponse.json({ error: 'Report not found' }, { status: 404 })
+    return Response.json({ error: 'Report not found' }, { status: 404 })
   }
 }

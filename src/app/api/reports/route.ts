@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server'
 import { readFileSync, existsSync } from 'fs'
 import { readdir, stat } from 'fs/promises'
 import path from 'path'
+import { reportFolder } from '../../../lib/safe-names.ts'
 
 export async function GET() {
   try {
@@ -9,14 +9,16 @@ export async function GET() {
     const registryPath = path.join(baseDir, 'profiles', 'registry.json')
 
     if (!existsSync(registryPath)) {
-      return NextResponse.json({ reports: [] })
+      return Response.json({ reports: [] })
     }
 
     const registry = JSON.parse(readFileSync(registryPath, 'utf-8'))
     const reports = []
 
     for (const profile of registry.profiles) {
-      const reportsDir = path.join(baseDir, profile.reportsDir)
+      const folder = reportFolder(profile.name, profile.reportsDir)
+      if (!folder) continue
+      const reportsDir = path.join(baseDir, 'profiles', profile.name, folder)
 
       try {
         const files = await readdir(reportsDir)
@@ -52,9 +54,9 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({ reports })
+    return Response.json({ reports })
   } catch (error) {
     console.error('Error listing reports:', error)
-    return NextResponse.json({ reports: [] })
+    return Response.json({ reports: [] })
   }
 }

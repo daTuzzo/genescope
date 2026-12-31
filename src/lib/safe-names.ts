@@ -16,3 +16,10 @@ export function isUploadedGenomeFilename(value: unknown): value is string {
 export function isValidProfileName(value: unknown): value is string {
   return typeof value === 'string' && PROFILE_NAME_RE.test(value)
 }
+
+/** Match only report directories written by the three analysis paths. */
+export function reportFolder(name: unknown, reportsDir: unknown) {
+  if (!isValidProfileName(name) || typeof reportsDir !== 'string') return undefined
+  const dir = reportsDir.replaceAll('\\', '/').replace(/\/+$/, '')
+  return ['reports', 'v1', 'v2'].find(folder => dir === `profiles/${name}/${folder}`)
+}
